@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080d18"><title>SHABANS GAME</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d18;color:#f4f7ff;font-family:system-ui,Arial;touch-action:none}
+body{display:flex;flex-direction:column;align-items:center;padding:10px;gap:8px}
+header{width:min(100%,480px);display:flex;align-items:center;justify-content:space-between;gap:5px}
+.brand{font-size:clamp(18px,5vw,27px);font-weight:1000;letter-spacing:2px}.brand span{color:#ffc21a}
+.stats{display:flex;gap:5px}.stat{min-width:59px;padding:5px;border:1px solid #34415b;border-radius:11px;text-align:center;background:#10182a}
+.stat small{display:block;color:#9aa8c4;font-size:9px;letter-spacing:1px}.stat b{font-size:17px}
+canvas{width:min(100%,480px);flex:1;min-height:0;max-height:calc(100dvh - 175px);display:block;border:1px solid #44516a;border-radius:18px;background:#182b38}
+.controls{width:min(100%,480px);display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:8px}
+button{border:1px solid #43516c;border-radius:14px;padding:15px 4px;background:#101b32;color:white;font-size:clamp(14px,4vw,19px);font-weight:900;touch-action:none}
+#start{background:#663000;border-color:#a56b16}button:active{filter:brightness(1.3)}
+#hint{width:min(100%,480px);text-align:center;color:#aab6cb;font-size:11px}
+</style></head><body>
+<header><div class="brand">SHABANS <span>GAME</span></div><div class="stats">
+<div class="stat"><small>SCORE</small><b id="score">0</b></div><div class="stat"><small>COINS</small><b id="coins">0</b></div><div class="stat"><small>BEST</small><b id="best">0</b></div></div></header>
+<canvas id="game" width="480" height="800"></canvas>
+<div class="controls"><button id="left">◀ LEFT</button><button id="start">START</button><button id="right">RIGHT ▶</button></div>
+<div id="hint">Tap LEFT or RIGHT, or use your keyboard arrow keys. Avoid traffic and collect coins!</div>
+<script>
+(()=>{
+const cv=document.querySelector('canvas'),g=cv.getContext('2d'),W=480,H=800,L=48,R=432,lw=(R-L)/3,cw=66,ch=112;
+const $=id=>document.getElementById(id);let lane=1,cars=[],coins=[],score=0,count=0,best=0,playing=false,over=false,last=0,road=0,ct=0,qt=0,age=0;
+try{best=+(localStorage.getItem('shabansBest')||0)}catch(e){}$('best').textContent=best;
+const x=i=>L+lw*(i+.5),rect=(a,b,c,d,r,col)=>{g.fillStyle=col;g.beginPath();g.roundRect(a,b,c,d,r);g.fill()};
+function car(a,b,col){
+rect(a-7,b+22,13,27,5,'#090b10');rect(a+cw-6,b+22,13,27,5,'#090b10');rect(a-7,b+69,13,27,5,'#090b10');rect(a+cw-6,b+69,13,27,5,'#090b10');
+rect(a,b,cw,ch,17,col);rect(a+10,b+13,cw-20,28,10,col);
+g.fillStyle='#65b8d8';g.beginPath();g.moveTo(a+14,b+40);g.lineTo(a+52,b+40);g.lineTo(a+47,b+60);g.lineTo(a+19,b+60);g.closePath();g.fill();
+rect(a+17,b+61,cw-34,24,6,'#173c50');rect(a+18,b+87,cw-36,13,5,'#183444');
+rect(a+7,b+7,12,6,2,'#fff6c9');rect(a+cw-19,b+7,12,6,2,'#fff6c9');rect(a+7,b+98,12,6,2,'#ff313d');rect(a+cw-19,b+98,12,6,2,'#ff313d')}
+function coin(a,b){g.fillStyle='#a96a00';g.beginPath();g.arc(a,b,17,0,7);g.fill();g.fillStyle='#ffca27';g.beginPath();g.arc(a,b,13,0,7);g.fill();g.fillStyle='#8a5700';g.font='bold 16px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('$',a,b+1)}
+function roadDraw(){g.fillStyle='#17452e';g.fillRect(0,0,W,H);g.fillStyle='#303640';g.beginPath();g.moveTo(L,0);g.lineTo(R,0);g.lineTo(W,H);g.lineTo(0,H);g.fill();
+g.strokeStyle='#f4f0df';g.lineWidth=9;g.beginPath();g.moveTo(L,0);g.lineTo(0,H);g.moveTo(R,0);g.lineTo(W,H);g.stroke();
+g.strokeStyle='#e63b42';g.lineWidth=5;for(let y=-90;y<H;y+=90){let yy=(y+road)%H;g.beginPath();g.moveTo(L-L*yy/H,yy);g.lineTo(L-L*(yy+38)/H,yy+38);g.moveTo(R+(W-R)*yy/H,yy);g.lineTo(R+(W-R)*(yy+38)/H,yy+38);g.stroke()}
+g.strokeStyle='#f3f3ed';g.lineWidth=5;g.setLineDash([36,42]);g.lineDashOffset=-road;for(let i=1;i<3;i++){g.beginPath();g.moveTo(L+lw*i,0);g.lineTo(L+lw*i,H);g.stroke()}g.setLineDash([])}
+function reset(){lane=1;cars=[];coins=[];score=0;count=0;age=ct=qt=road=0;playing=true;over=false;$('score').textContent=0;$('coins').textContent=0;$('start').textContent='PAUSE'}
+function finish(){playing=false;over=true;best=Math.max(best,score);$('best').textContent=best;try{localStorage.setItem('shabansBest',best)}catch(e){}$('start').textContent='RESTART'}
+function move(d){if(playing)lane=Math.max(0,Math.min(2,lane+d))}
+function update(dt){if(!playing)return;age+=dt;let speed=260+Math.min(260,age*.012);road=(road+speed*dt/1000)%90;ct+=dt;qt+=dt;
+if(ct>Math.max(520,1120-age*.025)){cars.push({lane:Math.floor(Math.random()*3),y:-ch,color:Math.random()<.5?'#1769e8':'#d52635'});ct=0}
+if(qt>1250){coins.push({lane:Math.floor(Math.random()*3),y:-25});qt=0}
+let py=H-175;cars.forEach(c=>c.y+=speed*dt/1000);coins.forEach(c=>c.y+=speed*dt/1000);cars=cars.filter(c=>c.y<H+ch);coins=coins.filter(c=>c.y<H+30);
+for(const c of cars){if(c.lane===lane&&c.y+ch>py+14&&c.y<py+ch-14){finish();break}if(!c.passed&&c.y>py+ch){c.passed=true;score++}}
+for(const c of coins)if(!c.taken&&c.lane===lane&&Math.abs(c.y-(py+ch/2))<48){c.taken=true;count++;score+=10}
+coins=coins.filter(c=>!c.taken);$('score').textContent=score;$('coins').textContent=count}
+function overlay(title,sub){g.fillStyle='#030713bb';g.fillRect(0,0,W,H);g.textAlign='center';g.textBaseline='middle';g.fillStyle='white';g.font='900 44px system-ui';g.fillText(title,W/2,H*.4);g.fillStyle='#ffca27';g.font='bold 23px system-ui';g.fillText(sub,W/2,H*.48);g.fillStyle='#dce5f5';g.font='bold 18px system-ui';g.fillText('Tap START to play',W/2,H*.55)}
+function draw(){roadDraw();cars.forEach(c=>car(x(c.lane)-cw/2,c.y,c.color));coins.forEach(c=>coin(x(c.lane),c.y));car(x(lane)-cw/2,H-175,'#1769e8');if(!playing)overlay(over?'GAME OVER':'SHABANS GAME',over?'SCORE: '+score:'DODGE • COLLECT • WIN')}
+function frame(now){let dt=Math.min(40,now-last||16);last=now;update(dt);draw();requestAnimationFrame(frame)}
+$('left').addEventListener('pointerdown',e=>{e.preventDefault();move(-1)});$('right').addEventListener('pointerdown',e=>{e.preventDefault();move(1)});
+$('start').addEventListener('click',()=>{if(playing){playing=false;$('start').textContent='RESUME'}else if(over||(!score&&!cars.length&&!coins.length))reset();else{playing=true;$('start').textContent='PAUSE'}});
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();move(-1)}if(e.key==='ArrowRight'){e.preventDefault();move(1)}});
+cv.addEventListener('pointerdown',e=>{if(!playing)return;let r=cv.getBoundingClientRect();move(e.clientX-r.left<r.width/2?-1:1)});
+draw();requestAnimationFrame(frame);
+})();
+</script></body></html>
